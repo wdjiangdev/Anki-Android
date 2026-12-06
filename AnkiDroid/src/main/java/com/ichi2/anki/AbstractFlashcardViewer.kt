@@ -2146,6 +2146,13 @@ abstract class AbstractFlashcardViewer :
         }
 
         protected open fun executeTouchCommand(e: MotionEvent) {
+            // Tap anywhere to show the answer, like AnkiMobile on iOS.
+            // Link clicks are filtered out before this is called.
+            if (!displayAnswer) {
+                executeCommand(ViewerCommand.SHOW_ANSWER)
+                isSelecting = false
+                return
+            }
             if (gesturesEnabled && !isSelecting) {
                 val height = touchLayer!!.height
                 val width = touchLayer!!.width

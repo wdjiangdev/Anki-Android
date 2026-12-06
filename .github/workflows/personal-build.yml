@@ -1,0 +1,53 @@
+name: Personal Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - tap-anywhere-show-answer
+
+permissions:
+  contents: read
+
+env:
+  JAVA_TOOL_OPTIONS: -Dkotlin.daemon.options=autoshutdownIdleSeconds=10
+
+jobs:
+  build:
+    name: Build APK
+    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure JDK
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: "jetbrains"
+          java-version: "21"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        timeout-minutes: 5
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANKIDROID_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$HOME/keystore.p12"
+          echo "KEYSTOREPATH=$HOME/keystore.p12" >> "$GITHUB_ENV"
+
+      - name: Assemble full release APK
+        env:
+          KEYSTOREPWD: ${{ secrets.ANKIDROID_KEYSTORE_PASSWORD }}
+          KEYPWD: ${{ secrets.ANKIDROID_KEYSTORE_PASSWORD }}
+          KEYALIAS: ankidroid-personal
+        run: ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true -x lintVitalFullRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ankidroid-personal-apk
+          path: AnkiDroid/build/outputs/apk/full/release/*.apk
+          if-no-files-found: error
